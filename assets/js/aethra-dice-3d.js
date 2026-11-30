@@ -1,10 +1,13 @@
 import * as THREE from 'https://esm.sh/three@0.187.0';
+import { drawAethraNumeral } from './aethra-number-scripts.js';
 
 const DICE_THEMES = {
-  ixalan: { label: 'Ixalan bronze', body: 0x80603b, badge: 0x241a11, gold: 0xe5c17e, metalness: .78, roughness: .24 },
-  aethra: { label: 'Ouro de Aethra', body: 0x8a642b, badge: 0x2d2110, gold: 0xffdf91, metalness: .82, roughness: .22 },
-  obsidian: { label: 'Obsidiana', body: 0x252c38, badge: 0x101722, gold: 0x9fb7d5, metalness: .72, roughness: .25 },
-  glacial: { label: 'Prata glacial', body: 0x9eafba, badge: 0x293c4d, gold: 0xd9efff, metalness: .86, roughness: .20 }
+  ixalan: { label: 'Ixalan bronze', body: 0x80603b, badge: 0x241a11, gold: 0xe5c17e, metalness: .78, roughness: .24, script: 'numeric' },
+  aethra: { label: 'Ouro de Aethra', body: 0x8a642b, badge: 0x2d2110, gold: 0xffdf91, metalness: .82, roughness: .22, script: 'numeric' },
+  obsidian: { label: 'Obsidiana', body: 0x252c38, badge: 0x101722, gold: 0x9fb7d5, metalness: .72, roughness: .25, script: 'numeric' },
+  glacial: { label: 'Prata glacial', body: 0x9eafba, badge: 0x293c4d, gold: 0xd9efff, metalness: .86, roughness: .20, script: 'numeric' },
+  runes: { label: 'Runas de Aethra', body: 0x263b32, badge: 0x101d19, gold: 0x9fe0b5, metalness: .82, roughness: .24, script: 'runes' },
+  elvish: { label: 'Numerais Élficos', body: 0x526b5c, badge: 0x16291f, gold: 0xd8f1c9, metalness: .86, roughness: .20, script: 'elvish' }
 };
 const STL_CACHE = new Map();
 const META_CACHE = new Map();
@@ -140,11 +143,12 @@ function assignFaceValues(faces,sides){
   return faces;
 }
 
-function createLabelAtlas() {
+function createLabelAtlas(themeKey = 'ixalan') {
   const canvas = document.createElement('canvas');
   canvas.width = 1024;
   canvas.height = 1024;
   const ctx = canvas.getContext('2d');
+  const theme = diceTheme(themeKey);
   const cols = 5, rows = 4, cellW = canvas.width / cols, cellH = canvas.height / rows;
   for (let value = 1; value <= 20; value++) {
     const col = (value - 1) % cols, row = Math.floor((value - 1) / cols);
@@ -162,10 +166,15 @@ function createLabelAtlas() {
     ctx.lineWidth = 9; ctx.strokeStyle = '#d7b36b'; ctx.stroke();
     ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,235,183,.75)';
     ctx.beginPath(); ctx.roundRect(bx+11,by+11,bw-22,bh-22,Math.max(8,radius-7)); ctx.stroke();
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.font = `900 ${value>=10?112:132}px Georgia, serif`;
-    ctx.lineWidth = 8; ctx.strokeStyle = '#261a0d'; ctx.strokeText(String(value),x+cellW/2,y+cellH/2+3);
-    ctx.fillStyle = '#f4dfaa'; ctx.fillText(String(value),x+cellW/2,y+cellH/2+3);
+    if (theme.script === 'runes' || theme.script === 'elvish') {
+      const drawn=drawAethraNumeral(ctx, value, theme.script, `#${theme.gold.toString(16).padStart(6,'0')}`, { x: x+cellW/2, y: y+cellH/2+2, size: 148 });
+      if(!drawn){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${value>=10?112:132}px Georgia,serif`;ctx.fillStyle='#f4dfaa';ctx.fillText(String(value),x+cellW/2,y+cellH/2+3);}
+    } else {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = `900 ${value>=10?112:132}px Georgia, serif`;
+      ctx.lineWidth = 8; ctx.strokeStyle = '#261a0d'; ctx.strokeText(String(value),x+cellW/2,y+cellH/2+3);
+      ctx.fillStyle = '#f4dfaa'; ctx.fillText(String(value),x+cellW/2,y+cellH/2+3);
+    }
     ctx.restore();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -175,7 +184,8 @@ function createLabelAtlas() {
   return texture;
 }
 
-let labelAtlas = null;
+const labelAtlasCache = new Map();
+function getLabelAtlas(themeKey) { if (!labelAtlasCache.has(themeKey)) labelAtlasCache.set(themeKey, createLabelAtlas(themeKey)); return labelAtlasCache.get(themeKey); }
 function buildGeneratedDieMesh(sides, seed, themeKey = 'ixalan') {
   const random = seededRandom(seed);
   const faces = assignFaceValues(createFaces(sides),sides);
@@ -239,7 +249,7 @@ function buildGeneratedDieMesh(sides, seed, themeKey = 'ixalan') {
   const edgeMesh=new THREE.LineSegments(edgesGeometry,new THREE.LineBasicMaterial({color:theme.gold,transparent:true,opacity:.95}));
   edgeMesh.renderOrder=2; dieGroup.add(edgeMesh);
 
-  if (!labelAtlas) labelAtlas=createLabelAtlas();
+  const labelAtlas=getLabelAtlas(themeKey);
   const labelGeometry=new THREE.BufferGeometry();
   labelGeometry.setAttribute('position',new THREE.Float32BufferAttribute(labelPositions,3));
   labelGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(labelUvs,2));
@@ -322,10 +332,15 @@ async function loadStlFaceMetadata(sides){
 function faceTextTexture(value,theme){
   const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
   const ctx=canvas.getContext('2d');ctx.clearRect(0,0,256,256);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${value>=10?104:138}px Georgia,serif`;
-  ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=9;ctx.shadowOffsetY=4;
-  ctx.lineWidth=9;ctx.strokeStyle='#160f08';ctx.strokeText(String(value),128,126);
-  ctx.shadowColor='transparent';ctx.fillStyle=`#${theme.gold.toString(16).padStart(6,'0')}`;ctx.fillText(String(value),128,126);
+  if (theme.script === 'runes' || theme.script === 'elvish') {
+    const drawn=drawAethraNumeral(ctx,value,theme.script,`#${theme.gold.toString(16).padStart(6,'0')}`,{x:128,y:128,size:164});
+    if(!drawn){ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${value>=10?104:138}px Georgia,serif`;ctx.fillStyle=`#${theme.gold.toString(16).padStart(6,'0')}`;ctx.fillText(String(value),128,126);}
+  } else {
+    ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${value>=10?104:138}px Georgia,serif`;
+    ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=9;ctx.shadowOffsetY=4;
+    ctx.lineWidth=9;ctx.strokeStyle='#160f08';ctx.strokeText(String(value),128,126);
+    ctx.shadowColor='transparent';ctx.fillStyle=`#${theme.gold.toString(16).padStart(6,'0')}`;ctx.fillText(String(value),128,126);
+  }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=2;return texture;
 }
 
@@ -659,9 +674,9 @@ export async function play(overlay, config) {
 }
 
 export const themes=Object.entries(DICE_THEMES).map(([id,value])=>({id,label:value.label}));
-export const version='4.3.2';
+export const version='4.3.3';
 
-// Prévia estática dos temas nas Configurações. Usa o mesmo STL, material e numeração
+// Prévia estática dos temas nas Configurações. Usa o mesmo STL, material e sistema de numerais
 // do dado de rolagem, mas sem iniciar o motor de física ou um ciclo de animação.
 export async function renderThemePreview(container, themeKey='ixalan') {
   if (!container?.isConnected) return () => {};

@@ -1868,7 +1868,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-vis
 @media(max-width:560px){.v4-dice-theme-setting{grid-template-columns:1fr;gap:9px}}
 
 
-/* v4.3.2 — configurações organizadas por assunto */
+/* v4.3.3 — configurações organizadas por assunto */
 .settings-modal{width:min(900px,calc(100vw - 28px));max-height:min(88vh,850px);overflow:auto}
 .settings-layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:18px;align-items:start;margin-top:18px}
 .settings-nav{display:grid;gap:8px;position:sticky;top:0}
