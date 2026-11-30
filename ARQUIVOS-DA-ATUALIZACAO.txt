@@ -1,20 +1,16 @@
-REINO DE AETHRA v4.3.1
-Atualizacao incremental da biblioteca STL de dados 3D.
+Reino de Aethra v4.3.2
 
-ARQUIVOS PRINCIPAIS:
+Arquivos principais:
 - index.html
 - app.js
 - styles.css
+- preview-dados-3d.html
 - assets/js/aethra-dice-3d.js
+- assets/dice/* (STL e metadados preservados)
 
-NOVOS ATIVOS:
-- assets/dice/d6_ixalan.stl
-- assets/dice/d6_ixalan_faces.json
-- assets/dice/d12_dodecahedron.stl
-- assets/dice/d12_dodecahedron_faces.json
-
-ATIVOS PRESERVADOS:
-- D10 e D20 STL e metadados anteriores.
-- config.js, mapas, imagens e dados existentes devem ser preservados.
-
-SEM SQL / SEM ALTERACAO SUPABASE.
+Documentação e testes:
+- GUIA-DE-ATUALIZACAO-V4.3.2.md
+- GUIA-DE-RECURSOS-V4.3.2.md
+- NOTAS-DE-LANCAMENTO-V4.3.2.md
+- CHECKLIST-PUBLICACAO-V4.3.2.md
+- tests/v432-settings-d20-tests.cjs

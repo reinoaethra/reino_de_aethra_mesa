@@ -659,4 +659,50 @@ export async function play(overlay, config) {
 }
 
 export const themes=Object.entries(DICE_THEMES).map(([id,value])=>({id,label:value.label}));
-export const version='4.3.1';
+export const version='4.3.2';
+
+// Prévia estática dos temas nas Configurações. Usa o mesmo STL, material e numeração
+// do dado de rolagem, mas sem iniciar o motor de física ou um ciclo de animação.
+export async function renderThemePreview(container, themeKey='ixalan') {
+  if (!container?.isConnected) return () => {};
+  if (!window.WebGLRenderingContext && !window.WebGL2RenderingContext) throw new Error('WebGL indisponível.');
+  const width=Math.max(120,Math.floor(container.clientWidth||220));
+  const height=Math.max(84,Math.floor(container.clientHeight||126));
+  const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'low-power',depth:true,stencil:false});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.15));
+  renderer.setSize(width,height,false);
+  renderer.setClearColor(0x000000,0);
+  renderer.toneMapping=THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure=1.18;
+  renderer.outputColorSpace=THREE.SRGBColorSpace;
+  container.replaceChildren(renderer.domElement);
+  renderer.domElement.setAttribute('aria-hidden','true');
+  const scene=new THREE.Scene();
+  const camera=new THREE.PerspectiveCamera(32,width/height,.1,100);
+  camera.position.set(3.4,3.0,5.1);camera.lookAt(0,0,0);
+  scene.add(new THREE.HemisphereLight(0xdce8ff,0x25190f,2.0));
+  const key=new THREE.DirectionalLight(0xffe4ae,3.3);key.position.set(-3,7,5);scene.add(key);
+  const rim=new THREE.DirectionalLight(0x91b3e8,2.1);rim.position.set(5,4,-5);scene.add(rim);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(2.9,64),new THREE.MeshStandardMaterial({color:0x10151e,metalness:.55,roughness:.42}));
+  floor.rotation.x=-Math.PI/2;floor.position.y=-1.20;scene.add(floor);
+  let die=null,disposed=false;
+  try{
+    die=await buildDieMesh(20,0xA37A42,themeKey);
+    if(!container.isConnected){die.dispose();renderer.dispose();return ()=>{}};
+    const face=die.faces.find(item=>item.value===20)||die.faces[0];
+    die.group.quaternion.copy(alignQuaternion(face));
+    die.group.position.set(0,-.03,0);
+    die.group.scale.setScalar(1.06);
+    scene.add(die.group);
+    renderer.render(scene,camera);
+  }catch(error){
+    if(die)die.dispose();renderer.dispose();throw error;
+  }
+  return ()=>{
+    if(disposed)return;disposed=true;
+    if(die){scene.remove(die.group);die.dispose()}
+    scene.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material){const list=Array.isArray(object.material)?object.material:[object.material];list.forEach(material=>material.dispose())}});
+    renderer.dispose();
+    if(container.isConnected&&container.contains(renderer.domElement))container.replaceChildren();
+  };
+}

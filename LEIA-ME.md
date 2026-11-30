@@ -1,7 +1,7 @@
-# Reino de Aethra v4.3.1
+# Reino de Aethra v4.3.2
 
-Esta atualização amplia a Biblioteca de Dados 3D com D6 Ixalan e D12 dodecaedro em STL. D10 e D20 permanecem como na v4.3.0.
+Esta atualização aprimora a revelação dos resultados de D20 e reorganiza as Configurações em três seções: Efeito Sonoro, Dados e Conexão.
 
-**Instalação:** consulte `GUIA-DE-ATUALIZACAO-V4.3.1.md`. Não exige SQL, alterações no Supabase, Node.js ou Docker.
+Leia `GUIA-DE-ATUALIZACAO-V4.3.2.md` antes de publicar e `GUIA-DE-RECURSOS-V4.3.2.md` para conhecer os novos controles.
 
-**Teste:** publique `preview-dados-3d.html` e abra a página no GitHub Pages.
+Não exige SQL nem alteração no Supabase.
