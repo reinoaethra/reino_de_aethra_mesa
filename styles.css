@@ -1803,7 +1803,7 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-vis
 .account-delete-actions .btn-danger:hover{filter:brightness(1.08)}
 @media(max-width:520px){.account-profile-actions,.account-delete-actions{display:grid;grid-template-columns:1fr}.account-profile-actions .btn,.account-delete-actions .btn{width:100%}}
 
-/* v4.2.7 — palco WebGL para dados poliédricos verdadeiramente tridimensionais. */
+/* v4.3.0 — biblioteca de dados STL, temas e renderização WebGL. */
 .dice-overlay.v426-dice-overlay{
   display:block;place-items:stretch;padding:0;overflow:hidden;isolation:isolate;
   background:radial-gradient(ellipse at 50% 48%,rgba(32,39,49,.7),rgba(3,6,11,.96) 72%);
@@ -1860,3 +1860,9 @@ button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-vis
 .member-list{min-width:0}
 .notice-danger{border-color:rgba(192,83,76,.42);background:rgba(116,42,38,.16)}
 @media(max-width:700px){.v4-class-skill-grid{grid-template-columns:1fr}.marketplace-open-strip{align-items:stretch}.marketplace-open-strip .row{width:100%}.marketplace-open-strip .row>*{flex:1}}
+
+/* v4.3.0 — preferência local de aparência da biblioteca de dados */
+.v4-dice-theme-setting{display:grid;grid-template-columns:minmax(0,1fr) minmax(180px,240px);align-items:center;gap:14px;padding:13px 0 16px;margin-bottom:14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.v4-dice-theme-setting>div{display:grid;gap:5px}.v4-dice-theme-setting strong{color:#e8d7b7;font-size:11px}.v4-dice-theme-setting small{color:#91a0b3;font-size:9px;line-height:1.55}
+.v4-dice-theme-setting .select{width:100%;min-height:40px}
+@media(max-width:560px){.v4-dice-theme-setting{grid-template-columns:1fr;gap:9px}}

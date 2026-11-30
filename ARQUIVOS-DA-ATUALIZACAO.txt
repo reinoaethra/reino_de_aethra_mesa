@@ -1,0 +1,20 @@
+REINO DE AETHRA v4.3.0 — ARQUIVOS DO PACOTE
+
+Substituir na raiz:
+  index.html
+  app.js
+  styles.css
+  preview-dados-3d.html (adicionar)
+
+Substituir/adicionar:
+  assets/js/aethra-dice-3d.js
+  assets/dice/d10_pentagonal_bipyramid.stl
+  assets/dice/d20_ixalan.stl
+  assets/dice/d20_ixalan_faces.json
+
+Preservar:
+  config.js
+  todas as pastas e arquivos de assets que não constem na lista acima
+  arquivos SQL, configurações do Supabase e Edge Functions já publicados
+
+Não há migração SQL nesta versão. O arquivo de teste dentro de tests/ é opcional e não é enviado ao site.

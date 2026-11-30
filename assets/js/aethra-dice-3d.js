@@ -1,5 +1,16 @@
 import * as THREE from 'https://esm.sh/three@0.187.0';
 
+const DICE_THEMES = {
+  ixalan: { label: 'Ixalan bronze', body: 0x80603b, badge: 0x241a11, gold: 0xe5c17e, metalness: .78, roughness: .24 },
+  aethra: { label: 'Ouro de Aethra', body: 0x8a642b, badge: 0x2d2110, gold: 0xffdf91, metalness: .82, roughness: .22 },
+  obsidian: { label: 'Obsidiana', body: 0x252c38, badge: 0x101722, gold: 0x9fb7d5, metalness: .72, roughness: .25 },
+  glacial: { label: 'Prata glacial', body: 0x9eafba, badge: 0x293c4d, gold: 0xd9efff, metalness: .86, roughness: .20 }
+};
+const STL_CACHE = new Map();
+const META_CACHE = new Map();
+const STL_ASSETS = { 10: '../dice/d10_pentagonal_bipyramid.stl', 20: '../dice/d20_ixalan.stl' };
+function diceTheme(key) { return DICE_THEMES[key] || DICE_THEMES.ixalan; }
+
 let rapierPromise = null;
 async function getRapier() {
   if (!rapierPromise) {
@@ -164,7 +175,7 @@ function createLabelAtlas() {
 }
 
 let labelAtlas = null;
-function buildDieMesh(sides, seed) {
+function buildGeneratedDieMesh(sides, seed, themeKey = 'ixalan') {
   const random = seededRandom(seed);
   const faces = assignFaceValues(createFaces(sides),sides);
   // Cada face tem numeração fixa; faces opostas somam o valor clássico do dado quando aplicável.
@@ -218,12 +229,13 @@ function buildDieMesh(sides, seed) {
   const bodyGeometry=new THREE.BufferGeometry();
   bodyGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   bodyGeometry.computeVertexNormals();
-  const bodyMaterial=new THREE.MeshPhysicalMaterial({color:0x4a3b2a,metalness:.54,roughness:.29,clearcoat:.84,clearcoatRoughness:.2,flatShading:true});
+  const theme=diceTheme(themeKey);
+  const bodyMaterial=new THREE.MeshPhysicalMaterial({color:theme.body,metalness:theme.metalness,roughness:theme.roughness,clearcoat:.9,clearcoatRoughness:.18,flatShading:true});
   const bodyMesh=new THREE.Mesh(bodyGeometry,bodyMaterial); bodyMesh.castShadow=true; bodyMesh.receiveShadow=true; dieGroup.add(bodyMesh);
 
   const edgesGeometry=new THREE.BufferGeometry();
   edgesGeometry.setAttribute('position',new THREE.Float32BufferAttribute(edgePositions,3));
-  const edgeMesh=new THREE.LineSegments(edgesGeometry,new THREE.LineBasicMaterial({color:GOLD,transparent:true,opacity:.92}));
+  const edgeMesh=new THREE.LineSegments(edgesGeometry,new THREE.LineBasicMaterial({color:theme.gold,transparent:true,opacity:.95}));
   edgeMesh.renderOrder=2; dieGroup.add(edgeMesh);
 
   if (!labelAtlas) labelAtlas=createLabelAtlas();
@@ -231,13 +243,142 @@ function buildDieMesh(sides, seed) {
   labelGeometry.setAttribute('position',new THREE.Float32BufferAttribute(labelPositions,3));
   labelGeometry.setAttribute('uv',new THREE.Float32BufferAttribute(labelUvs,2));
   labelGeometry.setIndex(labelIndices); labelGeometry.computeVertexNormals();
-  const labelMaterial=new THREE.MeshStandardMaterial({map:labelAtlas,metalness:.32,roughness:.38,transparent:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const labelMaterial=new THREE.MeshStandardMaterial({map:labelAtlas,metalness:.42,roughness:.34,transparent:true,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const labels=new THREE.Mesh(labelGeometry,labelMaterial); labels.renderOrder=3; dieGroup.add(labels);
 
   const startEuler=new THREE.Euler((random()-.5)*Math.PI*2,(random()-.5)*Math.PI*2,(random()-.5)*Math.PI*2,'XYZ');
   const startQuaternion=new THREE.Quaternion().setFromEuler(startEuler);
   const vertices=[...uniqueVertices.values()];
-  return {group:dieGroup,faces,vertices,startQuaternion,dispose(){bodyGeometry.dispose();bodyMaterial.dispose();edgesGeometry.dispose();edgeMesh.material.dispose();labelGeometry.dispose();labelMaterial.dispose();}};
+  return {group:dieGroup,faces,vertices,colliderVertices:vertices,startQuaternion,dispose(){bodyGeometry.dispose();bodyMaterial.dispose();edgesGeometry.dispose();edgeMesh.material.dispose();labelGeometry.dispose();labelMaterial.dispose();}};
+}
+
+// Modelos fornecidos pelo usuário: D10 bipirâmide pentagonal e D20 Ixalan.
+// O carregamento é local ao GitHub Pages; se um STL falhar, o dado geométrico clássico é usado como fallback.
+function loadStlData(sides) {
+  if (!STL_CACHE.has(sides)) {
+    const path=STL_ASSETS[sides];
+    const promise=(async()=>{
+      if(!path) throw new Error(`Não existe modelo STL para D${sides}`);
+      const response=await fetch(new URL(path,import.meta.url));
+      if(!response.ok) throw new Error(`Não foi possível carregar o modelo STL D${sides} (${response.status})`);
+      const buffer=await response.arrayBuffer();
+      if(buffer.byteLength<84) throw new Error(`Arquivo STL D${sides} inválido.`);
+      const view=new DataView(buffer),count=view.getUint32(80,true);
+      if(!count||84+count*50>buffer.byteLength) throw new Error(`Malha STL D${sides} incompleta.`);
+      const rawPositions=new Float32Array(count*9),rawNormals=new Float32Array(count*9);
+      let offset=84,min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+      
+      for(let face=0;face<count;face++){
+        const nx=view.getFloat32(offset,true),ny=view.getFloat32(offset+4,true),nz=view.getFloat32(offset+8,true);offset+=12;
+        const normal=[nx,nz,-ny];
+        const nl=Math.hypot(...normal)||1;
+        for(let k=0;k<3;k++){
+          const x=view.getFloat32(offset,true),y=view.getFloat32(offset+4,true),z=view.getFloat32(offset+8,true);offset+=12;
+          const point=[x,z,-y];
+          for(let axis=0;axis<3;axis++){min[axis]=Math.min(min[axis],point[axis]);max[axis]=Math.max(max[axis],point[axis]);}
+          const index=face*9+k*3;rawPositions[index]=x;rawPositions[index+1]=z;rawPositions[index+2]=-y;
+          rawNormals[index]=normal[0]/nl;rawNormals[index+1]=normal[1]/nl;rawNormals[index+2]=normal[2]/nl;
+        }
+        offset+=2;
+      }
+      const center=min.map((v,i)=>(v+max[i])/2),scale=2.25/Math.max(max[0]-min[0],max[1]-min[1],max[2]-min[2]);
+      const positions=new Float32Array(rawPositions.length);
+      for(let i=0;i<rawPositions.length;i+=3){
+        positions[i]=(rawPositions[i]-center[0])*scale;
+        positions[i+1]=(rawPositions[i+1]-center[1])*scale;
+        positions[i+2]=(rawPositions[i+2]-center[2])*scale;
+      }
+      // Para o collider D20, usa somente os 12 vértices de suporte da forma-base; os relevos gravados não entram na física.
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+      geometry.setAttribute('normal',new THREE.BufferAttribute(rawNormals,3));
+      geometry.computeBoundingSphere();
+      const unique=new Map();
+      for(let i=0;i<positions.length;i+=3){const v=new THREE.Vector3(positions[i],positions[i+1],positions[i+2]);unique.set(vectorKey(v,5),v);}
+      return {geometry,vertices:[...unique.values()],count};
+    })();
+    STL_CACHE.set(sides,promise);
+  }
+  return STL_CACHE.get(sides).then(data=>({geometry:data.geometry.clone(),vertices:data.vertices.map(v=>v.clone()),count:data.count}));
+}
+
+async function loadD20FaceMetadata(){
+  if(!META_CACHE.has(20)) META_CACHE.set(20,(async()=>{
+    const response=await fetch(new URL('../dice/d20_ixalan_faces.json',import.meta.url));
+    if(!response.ok) throw new Error('Metadados das faces do D20 Ixalan indisponíveis.');
+    const data=await response.json();
+    if(!Array.isArray(data.faces)||data.faces.length!==20||!Array.isArray(data.supportVertices)||data.supportVertices.length!==12)throw new Error('Metadados das faces do D20 Ixalan inválidos.');
+    return data;
+  })());
+  return META_CACHE.get(20);
+}
+
+function faceTextTexture(value,theme){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+  const ctx=canvas.getContext('2d');ctx.clearRect(0,0,256,256);
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`900 ${value>=10?104:138}px Georgia,serif`;
+  ctx.shadowColor='rgba(0,0,0,.8)';ctx.shadowBlur=9;ctx.shadowOffsetY=4;
+  ctx.lineWidth=9;ctx.strokeStyle='#160f08';ctx.strokeText(String(value),128,126);
+  ctx.shadowColor='transparent';ctx.fillStyle=`#${theme.gold.toString(16).padStart(6,'0')}`;ctx.fillText(String(value),128,126);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=2;return texture;
+}
+
+function badgeQuaternion(face){
+  const normal=face.normal.clone().normalize(),axisY=face.labelAxisY.clone().normalize();
+  const align=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),normal);
+  const currentUp=new THREE.Vector3(0,1,0).applyQuaternion(align).normalize();
+  const angle=Math.atan2(normal.dot(new THREE.Vector3().crossVectors(currentUp,axisY)),currentUp.dot(axisY));
+  return new THREE.Quaternion().setFromAxisAngle(normal,angle).multiply(align);
+}
+
+function createFaceBadge(face,sides,theme,resources){
+  const points=face.points,center=face.center.clone(),normal=face.normal.clone().normalize();
+  const axisX=new THREE.Vector3(),axisY=new THREE.Vector3();
+  const reference=Math.abs(normal.y)>.92?new THREE.Vector3(1,0,0):UP;
+  axisX.crossVectors(reference,normal).normalize();axisY.crossVectors(normal,axisX).normalize();face.labelAxisY=axisY;
+  let inRadius=Infinity;
+  for(let i=0;i<points.length;i++){
+    const a=points[i],b=points[(i+1)%points.length],edge=b.clone().sub(a);
+    inRadius=Math.min(inRadius,new THREE.Vector3().crossVectors(edge,center.clone().sub(a)).length()/Math.max(.0001,edge.length()));
+  }
+  // Pequena medalha numerada cobre o algarismo original do STL e garante que a face final mostre o resultado lógico.
+  const radius=Math.max(.12,Math.min(sides===20?.245:.27,inRadius*.94));
+  const group=new THREE.Group();group.position.copy(center).addScaledVector(normal,.045);group.quaternion.copy(badgeQuaternion(face));
+  const backingMat=new THREE.MeshPhysicalMaterial({color:theme.badge,metalness:.72,roughness:.27,clearcoat:.8,side:THREE.DoubleSide});resources.materials.push(backingMat);
+  const backing=new THREE.Mesh(new THREE.CircleGeometry(radius,32),backingMat);backing.position.z=.003;backing.castShadow=true;group.add(backing);resources.geometries.push(backing.geometry);
+  const rimMat=new THREE.MeshStandardMaterial({color:theme.gold,metalness:.88,roughness:.23,side:THREE.DoubleSide});resources.materials.push(rimMat);
+  const rim=new THREE.Mesh(new THREE.RingGeometry(radius*.84,radius,32),rimMat);rim.position.z=.008;group.add(rim);resources.geometries.push(rim.geometry);
+  const texture=faceTextTexture(face.value,theme);resources.textures.push(texture);
+  const labelMat=new THREE.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,side:THREE.DoubleSide});resources.materials.push(labelMat);
+  const label=new THREE.Mesh(new THREE.PlaneGeometry(radius*1.58,radius*1.58),labelMat);label.position.z=.012;group.add(label);resources.geometries.push(label.geometry);
+  return group;
+}
+
+async function buildImportedDieMesh(sides,seed,themeKey){
+  const loaded=await loadStlData(sides),theme=diceTheme(themeKey),dieGroup=new THREE.Group(),resources={geometries:[loaded.geometry],materials:[],textures:[]};
+  let faces=[],supportVertices=loaded.vertices;
+  if(sides===20){
+    const meta=await loadD20FaceMetadata();
+    faces=meta.faces.map(face=>({points:face.points.map(p=>new THREE.Vector3(...p)),center:new THREE.Vector3(...face.center),normal:new THREE.Vector3(...face.normal)}));
+    supportVertices=meta.supportVertices.map(p=>new THREE.Vector3(...p));
+  }else{
+    faces=geometryToFaces(loaded.geometry.clone());
+  }
+  faces=assignFaceValues(faces,sides);
+  const bodyMaterial=new THREE.MeshPhysicalMaterial({color:theme.body,metalness:theme.metalness,roughness:theme.roughness,clearcoat:.92,clearcoatRoughness:.16,flatShading:false});
+  resources.materials.push(bodyMaterial);
+  const body=new THREE.Mesh(loaded.geometry,bodyMaterial);body.castShadow=true;body.receiveShadow=true;dieGroup.add(body);
+  for(const face of faces) dieGroup.add(createFaceBadge(face,sides,theme,resources));
+  const random=seededRandom(seed),startEuler=new THREE.Euler((random()-.5)*Math.PI*2,(random()-.5)*Math.PI*2,(random()-.5)*Math.PI*2,'XYZ');
+  return {group:dieGroup,faces,vertices:supportVertices,colliderVertices:supportVertices,supportVertices,startQuaternion:new THREE.Quaternion().setFromEuler(startEuler),dispose(){resources.geometries.forEach(g=>g.dispose());resources.materials.forEach(m=>m.dispose());resources.textures.forEach(t=>t.dispose());}};
+}
+
+async function buildDieMesh(sides,seed,themeKey='ixalan'){
+  if(STL_ASSETS[sides]){
+    try{return await buildImportedDieMesh(sides,seed,themeKey);}
+    catch(error){console.warn(`[Aethra Dice 3D] STL D${sides} indisponível; usando geometria clássica.`,error);}
+  }
+  return buildGeneratedDieMesh(sides,seed,themeKey);
 }
 
 function configureTopDownCamera(camera,width,height) {
@@ -327,7 +468,8 @@ function createPhysicsDice(RAPIER, world, die, index, count, random, layout={}) 
     .setAngvel({x:(random()-.5)*17,y:(random()-.5)*19,z:(random()-.5)*17})
     .setLinearDamping(.12).setAngularDamping(.16).setCanSleep(true).setCcdEnabled(true);
   const body=world.createRigidBody(bodyDesc);
-  const raw=new Float32Array(die.vertices.flatMap(v=>[v.x,v.y,v.z]));
+  const colliderVertices=die.colliderVertices||die.vertices;
+  const raw=new Float32Array(colliderVertices.flatMap(v=>[v.x,v.y,v.z]));
   let collider=RAPIER.ColliderDesc.convexHull(raw);
   if (!collider) collider=RAPIER.ColliderDesc.ball(.94);
   world.createCollider(collider.setDensity(1.0).setFriction(.48).setRestitution(.40),body);
@@ -347,7 +489,7 @@ function alignQuaternion(face) {
 
 function supportHeightForRotation(die, quaternion, clearance=TABLE_CLEARANCE) {
   let lowest=Infinity;
-  for (const vertex of die.vertices) {
+  for (const vertex of (die.supportVertices||die.vertices)) {
     const rotatedY=vertex.clone().applyQuaternion(quaternion).y;
     if (rotatedY<lowest) lowest=rotatedY;
   }
@@ -472,12 +614,14 @@ export async function play(overlay, config) {
   const physicsDuration=reducedMotion?700:2900,settleDuration=reducedMotion?280:700;
   const portrait=dimensions.width/Math.max(1,dimensions.height)<1.05;
   const layout={columns:portrait?3:5,gap:3,rowGap:portrait?1.45:2.35,finalGap:3,finalRowGap:portrait?1.45:2.45};
-  const dice=diceInput.slice(0,20).map((entry,index)=>{
-    const die=buildDieMesh(Number(entry.sides)||20,(Number(config.seed)||1)+index*991);
+  const themeKey=Object.hasOwn(DICE_THEMES,String(config.theme||''))?String(config.theme):'ixalan';
+  const dice=await Promise.all(diceInput.slice(0,20).map(async(entry,index)=>{
+    const sides=Number(entry.sides)||20;
+    const die=await buildDieMesh(sides,(Number(config.seed)||1)+index*991,themeKey);
     die.value=Math.max(1,Math.min(die.faces.length,Math.floor(Number(entry.value)||1)));
     scene.add(die.group);
-    return {die,value:die.value,sides:Number(entry.sides)||20};
-  });
+    return {die,value:die.value,sides};
+  }));
   const tray=document.createElement('div');tray.className='v426-dice-a11y';tray.textContent=`${dice.length} dado(s) tridimensionais`;overlay.append(tray);
   const render=()=>renderer.render(scene,camera);
   let disposed=false;
@@ -508,4 +652,5 @@ export async function play(overlay, config) {
   return {cleanup};
 }
 
-export const version='4.2.9';
+export const themes=Object.entries(DICE_THEMES).map(([id,value])=>({id,label:value.label}));
+export const version='4.3.0';
