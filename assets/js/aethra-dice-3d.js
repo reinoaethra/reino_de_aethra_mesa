@@ -8,7 +8,8 @@ const DICE_THEMES = {
 };
 const STL_CACHE = new Map();
 const META_CACHE = new Map();
-const STL_ASSETS = { 10: '../dice/d10_pentagonal_bipyramid.stl', 20: '../dice/d20_ixalan.stl' };
+const STL_ASSETS = { 6: '../dice/d6_ixalan.stl', 10: '../dice/d10_pentagonal_bipyramid.stl', 12: '../dice/d12_dodecahedron.stl', 20: '../dice/d20_ixalan.stl' };
+const FACE_METADATA_ASSETS = { 6: '../dice/d6_ixalan_faces.json', 12: '../dice/d12_dodecahedron_faces.json', 20: '../dice/d20_ixalan_faces.json' };
 function diceTheme(key) { return DICE_THEMES[key] || DICE_THEMES.ixalan; }
 
 let rapierPromise = null;
@@ -252,7 +253,7 @@ function buildGeneratedDieMesh(sides, seed, themeKey = 'ixalan') {
   return {group:dieGroup,faces,vertices,colliderVertices:vertices,startQuaternion,dispose(){bodyGeometry.dispose();bodyMaterial.dispose();edgesGeometry.dispose();edgeMesh.material.dispose();labelGeometry.dispose();labelMaterial.dispose();}};
 }
 
-// Modelos fornecidos pelo usuário: D10 bipirâmide pentagonal e D20 Ixalan.
+// Modelos STL: D6 Ixalan, D10 bipirâmide pentagonal, D12 dodecaedro (upload nomeado decaedro) e D20 Ixalan.
 // O carregamento é local ao GitHub Pages; se um STL falhar, o dado geométrico clássico é usado como fallback.
 function loadStlData(sides) {
   if (!STL_CACHE.has(sides)) {
@@ -288,7 +289,8 @@ function loadStlData(sides) {
         positions[i+1]=(rawPositions[i+1]-center[1])*scale;
         positions[i+2]=(rawPositions[i+2]-center[2])*scale;
       }
-      // Para o collider D20, usa somente os 12 vértices de suporte da forma-base; os relevos gravados não entram na física.
+      // Usa vértices compactos da forma-base para colisão; gravuras e relevos não entram na física.
+      // D6 usa os 8 cantos do cubo chanfrado; D12 e D20 usam os vértices dos poliedros-base.
       const geometry=new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
       geometry.setAttribute('normal',new THREE.BufferAttribute(rawNormals,3));
@@ -302,15 +304,19 @@ function loadStlData(sides) {
   return STL_CACHE.get(sides).then(data=>({geometry:data.geometry.clone(),vertices:data.vertices.map(v=>v.clone()),count:data.count}));
 }
 
-async function loadD20FaceMetadata(){
-  if(!META_CACHE.has(20)) META_CACHE.set(20,(async()=>{
-    const response=await fetch(new URL('../dice/d20_ixalan_faces.json',import.meta.url));
-    if(!response.ok) throw new Error('Metadados das faces do D20 Ixalan indisponíveis.');
+async function loadStlFaceMetadata(sides){
+  const file=FACE_METADATA_ASSETS[sides];
+  if(!file) throw new Error(`Metadados das faces do D${sides} indisponíveis.`);
+  if(!META_CACHE.has(sides)) META_CACHE.set(sides,(async()=>{
+    const response=await fetch(new URL(file,import.meta.url));
+    if(!response.ok) throw new Error(`Metadados das faces do D${sides} indisponíveis.`);
     const data=await response.json();
-    if(!Array.isArray(data.faces)||data.faces.length!==20||!Array.isArray(data.supportVertices)||data.supportVertices.length!==12)throw new Error('Metadados das faces do D20 Ixalan inválidos.');
+    const expected={6:{faces:6,vertices:8},12:{faces:12,vertices:20},20:{faces:20,vertices:12}}[sides];
+    if(!expected||!Array.isArray(data.faces)||data.faces.length!==expected.faces||!Array.isArray(data.supportVertices)||data.supportVertices.length!==expected.vertices)throw new Error(`Metadados das faces do D${sides} inválidos.`);
+    if(data.faces.some(face=>!Array.isArray(face.points)||face.points.length<(sides===6?4:sides===12?5:3)||!Array.isArray(face.center)||!Array.isArray(face.normal)))throw new Error(`Geometria de faces do D${sides} incompleta.`);
     return data;
   })());
-  return META_CACHE.get(20);
+  return META_CACHE.get(sides);
 }
 
 function faceTextTexture(value,theme){
@@ -357,8 +363,8 @@ function createFaceBadge(face,sides,theme,resources){
 async function buildImportedDieMesh(sides,seed,themeKey){
   const loaded=await loadStlData(sides),theme=diceTheme(themeKey),dieGroup=new THREE.Group(),resources={geometries:[loaded.geometry],materials:[],textures:[]};
   let faces=[],supportVertices=loaded.vertices;
-  if(sides===20){
-    const meta=await loadD20FaceMetadata();
+  if(FACE_METADATA_ASSETS[sides]){
+    const meta=await loadStlFaceMetadata(sides);
     faces=meta.faces.map(face=>({points:face.points.map(p=>new THREE.Vector3(...p)),center:new THREE.Vector3(...face.center),normal:new THREE.Vector3(...face.normal)}));
     supportVertices=meta.supportVertices.map(p=>new THREE.Vector3(...p));
   }else{
@@ -653,4 +659,4 @@ export async function play(overlay, config) {
 }
 
 export const themes=Object.entries(DICE_THEMES).map(([id,value])=>({id,label:value.label}));
-export const version='4.3.0';
+export const version='4.3.1';
