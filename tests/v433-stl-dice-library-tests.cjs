@@ -58,6 +58,6 @@ assert(moduleText.includes('buildGeneratedDieMesh'), 'D4 and D8 retain generated
 assert(moduleText.includes("export const version='4.3.3'"), '3D module version is 4.3.1');
 assert(app.includes("import('./assets/js/aethra-dice-3d.js?v=4.3.3')"), 'application lazy-loads the 4.3.1 module');
 assert(app.includes('aethra.dice.theme.v1') && app.includes('aethra-dice-theme'), 'players can still choose a local dice theme');
-assert(html.includes('v4.3.3') && html.includes('app.js?v=4.3.3') && html.includes('styles.css?v=4.3.3'), 'HTML and cache keys identify 4.3.1');
+assert(html.includes('v4.3.4') && html.includes('app.js?v=4.3.4') && html.includes('styles.css?v=4.3.4'), 'HTML and cache keys identify 4.3.1');
 assert(preview.includes('D6, D10, D12 e D20') && preview.includes('v=4.3.3'), 'preview documents all four imported models and loads the current module');
 console.log('v4.3.3 STL dice library: D6 Ixalan + D12 dodecahedron + retained D10/D20 + face metadata + compact colliders PASS');

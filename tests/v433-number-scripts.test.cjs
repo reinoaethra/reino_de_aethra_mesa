@@ -23,7 +23,7 @@ assert.ok(dice.includes("drawAethraNumeral(ctx, value, theme.script") && dice.in
 assert.ok(dice.includes("export const version='4.3.3'"));
 assert.ok(app.includes("['runes','Runas de Aethra") && app.includes("['elvish','Numerais Élficos"));
 assert.ok(app.includes("aethra-dice-3d.js?v=4.3.3"));
-assert.ok(index.includes('v4.3.3') && index.includes('v=4.3.3'));
+assert.ok(index.includes('v4.3.4') && index.includes('v=4.3.4'));
 assert.ok(preview.includes('value="runes"') && preview.includes('value="elvish"'));
 assert.ok(fs.existsSync(path.join(root, 'books/Livro_dos_Dados_Reino_de_Aethra_v1.0_v4.3.3.pdf')));
 assert.ok(fs.existsSync(path.join(root, 'books/Livro_dos_Dados_Reino_de_Aethra_v1.0_v4.3.3_EDITAVEL.docx')));

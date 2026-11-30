@@ -20,7 +20,7 @@ test('Aviso técnico antigo removido', !app.includes('Nunca coloque a Secret/ser
 test('Conexão mantém ação de modo local', /data-action="disconnect-backend"/u.test(app));
 test('Tema visual pode ser selecionado', /data-action="select-dice-theme"/u.test(app) && /saveAethraDiceTheme\(theme\)/u.test(app));
 test('Prévia de dados usa módulo v4.3.3', /aethra-dice-3d\.js\?v=4\.3\.3/u.test(preview));
-test('Página principal carrega app e estilos v4.3.3', /app\.js\?v=4\.3\.3/u.test(html) && /styles\.css\?v=4\.3\.3/u.test(html));
+test('Página principal carrega app e estilos v4.3.4', /app\.js\?v=4\.3\.4/u.test(html) && /styles\.css\?v=4\.3\.4/u.test(html));
 test('Estilos responsivos das configurações existem', /\.settings-layout/u.test(css) && /@media\(max-width:680px\)/u.test(css));
 test('Prévia WebGL é liberada ao fechar configurações', /function closeModal\(\)\{disposeSettingsDicePreviews\(\)/u.test(app));
 for (const row of tests) console.log(`${row.ok ? 'PASS' : 'FAIL'} ${row.name}`);
